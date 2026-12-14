@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Модуль "Проходження тесту" — Сервіс онлайн-тестування студентів</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 920px; margin: 28px auto; padding: 0 16px; background: #f6f8fb; color: #1e293b; }
+        h1, h2, h3 { color: #0f172a; }
+        .box { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-bottom: 20px; }
+        .error { background: #fef2f2; border: 1px solid #ef4444; color: #991b1b; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+        .result { background: #f0fdf4; border: 1px solid #22c55e; color: #166534; padding: 14px; border-radius: 8px; margin-bottom: 20px; }
+        label.option { display: block; padding: 8px 10px; margin: 6px 0; border: 1px solid #e2e8f0; border-radius: 6px; cursor: pointer; }
+        input[type="text"] { padding: 8px; border: 1px solid #94a3b8; border-radius: 6px; width: 280px; }
+        button { padding: 8px 14px; border: none; border-radius: 6px; background: #2563eb; color: #ffffff; cursor: pointer; margin-right: 8px; }
+        button:hover { background: #1d4ed8; }
+        button.secondary { background: #64748b; }
+        button.secondary:hover { background: #475569; }
+        button.success { background: #16a34a; }
+        button.success:hover { background: #15803d; }
+        .nav-links a { display: inline-block; padding: 6px 10px; margin-right: 6px; margin-bottom: 8px; text-decoration: none; border: 1px solid #cbd5e1; border-radius: 6px; color: #1e293b; background: #f8fafc; }
+        .nav-links a.active { background: #2563eb; color: #ffffff; border-color: #2563eb; }
+        table { width: 100%; border-collapse: collapse; background: #ffffff; }
+        th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+        th { background: #e2e8f0; }
+    </style>
+</head>
+<body>
+    <h1>Сервіс онлайн-тестування студентів — Модуль "Проходження тесту"</h1>
+    <p><strong>Активний тест:</strong> {{ test["title"] }} | <strong>Ліміт часу:</strong> {{ test["duration_seconds"] }} сек | <strong>Залишилось (орієнтовно):</strong> {{ remaining_seconds }} сек</p>
+
+    {% if error_message %}
+    <div class="error">{{ error_message }}</div>
+    {% endif %}
+
+    {% if result %}
+    <div class="result">
+        <h3>Результат проходження тесту</h3>
+        <p><strong>Студент:</strong> {{ result["student_name"] }}</p>
+        <p><strong>Тест:</strong> {{ result["test_title"] }}</p>
+        <p><strong>Набрано балів:</strong> {{ result["score"] }} з {{ result["max_score"] }}</p>
+        <p><strong>Статус спроби:</strong> {{ result["status"] }}</p>
+    </div>
+    {% endif %}
+
+    <div class="box">
+        <h2>1. Ідентифікація студента та старт спроби</h2>
+        <form action="/start" method="post">
+            <label for="student_name">ПІБ / Ім'я студента:</label>
+            <input id="student_name" name="student_name" type="text" value="{{ student_name }}" placeholder="Наприклад, Іваненко Олена" required>
+            <button type="submit">Почати / Перезапустити тест</button>
+        </form>
+        <form action="/reset" method="post" style="margin-top: 10px;">
+            <button type="submit" class="secondary">Очистити поточну сесію</button>
+        </form>
+    </div>
+
+    <div class="box">
+        <h2>2. Виконання тесту</h2>
+        <div class="nav-links">
+            {% for q in questions %}
+            <a href="{{ url_for('index', q=loop.index0) }}" class="{% if loop.index0 == current_index %}active{% endif %}">
+                Питання {{ q["order_num"] }}{% if q["id"]|string in answers %} (відповів){% endif %}
+            </a>
+            {% endfor %}
+        </div>
+
+        {% if current_question %}
+        {% set saved_choice = answers.get(current_question["id"]|string) %}
+        <form action="/answer" method="post">
+            <input type="hidden" name="question_id" value="{{ current_question["id"] }}">
+            <input type="hidden" name="current_index" value="{{ current_index }}">
+
+            <h3>Питання № {{ current_question["order_num"] }} ({{ current_question["points"] }} бал(и)): {{ current_question["prompt"] }}</h3>
+
+            <label class="option">
+                <input type="radio" name="selected_option" value="A" {% if saved_choice == "A" %}checked{% endif %}>
+                A. {{ current_question["option_a"] }}
+            </label>
+            <label class="option">
+                <input type="radio" name="selected_option" value="B" {% if saved_choice == "B" %}checked{% endif %}>
+                B. {{ current_question["option_b"] }}
+            </label>
+            <label class="option">
+                <input type="radio" name="selected_option" value="C" {% if saved_choice == "C" %}checked{% endif %}>
+                C. {{ current_question["option_c"] }}
+            </label>
+            <label class="option">
+                <input type="radio" name="selected_option" value="D" {% if saved_choice == "D" %}checked{% endif %}>
+                D. {{ current_question["option_d"] }}
+            </label>
+
+            <div style="margin-top: 14px;">
+                <button type="submit" name="direction" value="prev" class="secondary">Попереднє питання</button>
+                <button type="submit" name="direction" value="next">Зберегти та далі</button>
+            </div>
+        </form>
+
+        <form action="/submit" method="post" style="margin-top: 14px;">
+            <input type="hidden" name="question_id" value="{{ current_question["id"] }}">
+            <input type="hidden" name="current_index" value="{{ current_index }}">
+            {% if saved_choice %}
+            <input type="hidden" name="selected_option" value="{{ saved_choice }}">
+            {% endif %}
+            <button type="submit" class="success">Завершити тест та отримати результат</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="box">
+        <h2>3. Журнал збережених спроб (база даних SQLite)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID спроби</th>
+                    <th>Студент</th>
+                    <th>Тест</th>
+                    <th>Бали</th>
+                    <th>Статус</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for attempt in attempts %}
+                <tr>
+                    <td>{{ attempt["id"] }}</td>
+                    <td>{{ attempt["student_name"] }}</td>
+                    <td>{{ attempt["test_title"] }}</td>
+                    <td>{{ attempt["score"] }} / {{ attempt["max_score"] }}</td>
+                    <td>{{ attempt["status"] }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5">Спроб ще немає</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>
